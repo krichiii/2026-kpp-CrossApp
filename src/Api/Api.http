@@ -1,4 +1,4 @@
-@Api_HostAddress = http://localhost:5115
+@Api_HostAddress = http://localhost:5080
 
 # Перевірка працездатності сервісу (Health Check)
 GET {{Api_HostAddress}}/health

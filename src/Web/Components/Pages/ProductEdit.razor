@@ -1,0 +1,197 @@
+@page "/products/new"
+@page "/products/{Id}"
+@rendermode InteractiveServer
+@using Web.Contracts
+@using Web.Services
+@inject ProductsApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsEdit ? "Редагування товару" : "Новий товар")</PageTitle>
+
+<h1>@(IsEdit ? "Редагування товару" : "Новий товар")</h1>
+
+@if (isLoading)
+{
+    <p><em>Завантаження…</em></p>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger" role="alert">@loadError</div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync">Спробувати ще раз</button>
+        <a class="btn btn-secondary" href="/products">Назад до списку</a>
+    </div>
+}
+else if (notFound)
+{
+    <div class="alert alert-warning" role="alert">
+        Запис з ідентифікатором <strong>@Id</strong> не знайдено (404).
+    </div>
+    <a class="btn btn-secondary" href="/products">Повернутися до списку</a>
+}
+else
+{
+    <EditForm EditContext="editContext" OnValidSubmit="SaveAsync" FormName="product-edit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        @if (serverError is not null)
+        {
+            <div class="alert alert-danger" role="alert">
+                <div>@serverError</div>
+                @if (serverErrors is { Count: > 0 })
+                {
+                    <ul class="mb-0 mt-2">
+                        @foreach (var entry in serverErrors)
+                        {
+                            @foreach (var msg in entry.Value)
+                            {
+                                <li><strong>@entry.Key:</strong> @msg</li>
+                            }
+                        }
+                    </ul>
+                }
+            </div>
+        }
+
+        <div class="mb-3">
+            <label class="form-label" for="sku">Артикул</label>
+            <InputText id="sku" class="form-control" @bind-Value="model.Sku" />
+            <ValidationMessage For="() => model.Sku" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Назва</label>
+            <InputText id="name" class="form-control" @bind-Value="model.Name" />
+            <ValidationMessage For="() => model.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="unit">Одиниця виміру</label>
+            <InputText id="unit" class="form-control" @bind-Value="model.Unit" />
+            <ValidationMessage For="() => model.Unit" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="quantity">Кількість</label>
+            <InputNumber id="quantity" class="form-control" @bind-Value="model.Quantity" />
+            <ValidationMessage For="() => model.Quantity" />
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                @(isSaving ? "Збереження…" : "Зберегти")
+            </button>
+            <a class="btn btn-secondary" href="/products">Скасувати</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private ProductModel model = new();
+    private EditContext editContext = default!;
+    private ValidationMessageStore messageStore = default!;
+
+    private bool isLoading;
+    private bool isSaving;
+    private bool notFound;
+    private string? loadError;
+    private string? serverError;
+    private Dictionary<string, string[]>? serverErrors;
+
+    private bool IsEdit => !string.IsNullOrWhiteSpace(Id);
+
+    protected override void OnInitialized() => InitEditContext(new ProductModel());
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        notFound = false;
+        loadError = null;
+        serverError = null;
+        serverErrors = null;
+
+        if (!IsEdit)
+        {
+            InitEditContext(new ProductModel());
+            isLoading = false;
+            return;
+        }
+
+        try
+        {
+            var found = await Api.FindAsync(Id!);
+            if (found is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            InitEditContext(found);
+        }
+        catch (HttpRequestException)
+        {
+            loadError = "Api недоступний. Перевірте, чи запущено Api-сервіс.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void InitEditContext(ProductModel target)
+    {
+        model = target;
+        editContext = new EditContext(model);
+        messageStore = new ValidationMessageStore(editContext);
+
+        editContext.OnValidationRequested += (_, _) => messageStore.Clear();
+        editContext.OnFieldChanged += (_, e) =>
+        {
+            messageStore.Clear(e.FieldIdentifier);
+            editContext.NotifyValidationStateChanged();
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        serverError = null;
+        serverErrors = null;
+        messageStore.Clear();
+
+        try
+        {
+            var result = IsEdit
+                ? await Api.UpdateAsync(model)
+                : await Api.CreateAsync(model);
+
+            if (result.Ok)
+            {
+                Nav.NavigateTo("/products");
+                return;
+            }
+
+            serverError = result.Message ?? "Не вдалося зберегти запис.";
+            serverErrors = result.Errors;
+
+            if (result.Errors is not null)
+            {
+                foreach (var (field, messages) in result.Errors)
+                {
+                    messageStore.Add(editContext.Field(field), messages);
+                }
+
+                editContext.NotifyValidationStateChanged();
+            }
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

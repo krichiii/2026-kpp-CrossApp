@@ -1,0 +1,112 @@
+@page "/products"
+@rendermode InteractiveServer
+@using Web.Contracts
+@using Web.Services
+@inject ProductsApiClient Api
+
+<PageTitle>Товари</PageTitle>
+
+<h1>Товари</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <a class="btn btn-primary" href="/products/new">Додати товар</a>
+    <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@isLoading">Оновити</button>
+</div>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (isLoading)
+{
+    <p><em>Завантаження…</em></p>
+}
+else if (items is not null && items.Count == 0)
+{
+    <div class="alert alert-info" role="status">Записів ще немає.</div>
+}
+else if (items is not null)
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Артикул</th>
+                <th>Назва</th>
+                <th>К-сть</th>
+                <th>Од.</th>
+                <th class="text-end">Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items)
+            {
+                <tr>
+                    <td>@item.Sku</td>
+                    <td>@item.Name</td>
+                    <td>@item.Quantity</td>
+                    <td>@item.Unit</td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-primary me-1" href="@($"/products/{item.Id}")">Редагувати</a>
+                        <button class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DeleteAsync(item.Id)"
+                                disabled="@(deletingId == item.Id)">
+                            @(deletingId == item.Id ? "Видалення…" : "Видалити")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProductModel>? items;
+    private string? error;
+    private bool isLoading = true;
+    private string? deletingId;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        error = null;
+
+        try
+        {
+            items = await Api.ListAsync();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Api недоступний. Перевірте, чи запущено Api-сервіс.";
+            items ??= null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        deletingId = id;
+        error = null;
+
+        try
+        {
+            var result = await Api.DeleteAsync(id);
+            if (!result.Ok)
+            {
+                error = result.Message ?? "Не вдалося видалити запис.";
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            deletingId = null;
+        }
+    }
+}

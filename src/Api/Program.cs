@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
 var csb = new SqliteConnectionStringBuilder(raw);
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
 
 if (!Path.IsPathRooted(csb.DataSource))
 { // відносний шлях - завжди від каталогу застосунку, не від cwd
@@ -25,6 +26,8 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
 builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
+builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin)
+ .AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
 app.UseExceptionHandler(); 
@@ -42,6 +45,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.UseCors("web"); // обов'язково до app.MapProducts()
 app.MapProducts();
 
 app.Run();

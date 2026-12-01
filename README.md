@@ -178,15 +178,47 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     │   |   │   └── JsonCatalogImporter.cs
     │   |   ├── Core.csproj
     │   |   └── DomainException.cs
-    │   └── Infrastructure/
-    │       ├── Migrations/
-    |       |   └── .gitkeep
-    │       ├── Persistence/
-    │       │   ├── AppDbContext.cs
-    │       │   ├── BatchRow.cs
-    │       │   └── ProductRow.cs
-    │       ├── EfCatalogStore.cs
-    │       └── Infrastructure.csproj
+    │   ├── Infrastructure/
+    │   │   ├── Migrations/
+    │   │   │   └── .gitkeep
+    │   │   ├── Persistence/
+    │   │   │   ├── AppDbContext.cs
+    │   │   │   ├── BatchRow.cs
+    │   │   │   └── ProductRow.cs
+    │   │   ├── EfCatalogStore.cs
+    │   │   └── Infrastructure.csproj
+    │   └── Web/
+    │       ├── Components/
+    │       │   ├── Layout/
+    |       |   |   ├── MainLayout.razor
+    |       |   |   ├── MainLayout.razor.css
+    |       |   |   ├── NavMenu.razor
+    |       |   |   └── NavMenu.razor.css
+    │       │   ├── Pages/
+    |       |   |   ├── Counter.razor
+    |       |   |   ├── Error.razor
+    |       |   |   ├── Home.razor
+    │       │   |   ├── ProductEdit.razor
+    │       │   |   ├── Products.razor
+    |       |   |   └── Weather.razor
+    |       |   ├── _Imports.razor
+    |       |   ├── App.razor
+    |       |   └── Routes.razor
+    │       ├── Contracts/
+    │       │   ├── ApiResult.cs
+    │       │   ├── PagedResult.cs
+    │       │   ├── ProductModel.cs
+    │       │   └── ValidationProblemResponse.cs
+    |       ├── Properties/
+    |       |   └── launchSettings.json
+    │       ├── Services/
+    │       │   └── ProductsApiClient.cs
+    |       ├── wwwroot/
+    |       |   └── ...
+    |       ├── appsettings.Development.json
+    │       ├── appsettings.json
+    │       ├── Program.cs
+    │       └── Web.csproj
     ├── tests/
     |   ├── Api.Tests/
     |   |   ├── Api.Tests.csproj
@@ -233,8 +265,36 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
  dotnet run --project src/Api --launch-profile http
 
  # Або з явним прапорцем --urls:
- dotnet run --project src/Api --urls "http://localhost:5115"
+ dotnet run --project src/Api --urls "http://localhost:5080"
  ```
+
+ ## Запуск Web разом із API (два процеси)
+
+ Для роботи веб-інтерфейсу Blazor (`src/Web`) потрібно запустити обидва проєкти у двох окремих терміналах:
+
+ ```bash
+ # Термінал 1 — API (порт 5080):
+ dotnet run --project src/Api --urls "http://localhost:5080"
+
+ # Термінал 2 — Web (порт 5090):
+ dotnet run --project src/Web --urls "http://localhost:5090"
+ ```
+
+ Після запуску відкрийте у браузері: `http://localhost:5090/products`
+
+ ### Порти та ключі конфігурації Web / API
+
+ | Сервіс | Порт | Ключ конфігурації | Файл | Значення за замовчуванням |
+ | :--- | :--- | :--- | :--- | :--- |
+ | `Api` | `5080` (`launchSettings`: `5115` / `7124`) | `Cors:WebOrigin` | `src/Api/appsettings.json` | `http://localhost:5090` |
+ | `Web` | `5090` (`launchSettings`: `5165` / `7049`) | `Api:BaseUrl` | `src/Web/appsettings.json` | `http://localhost:5080` |
+
+ - **`Api:BaseUrl`** (`src/Web/appsettings.json`) — базова адреса REST API для типізованого клієнта `ProductsApiClient`, зареєстрованого через `AddHttpClient<ProductsApiClient>()` у `src/Web/Program.cs`. Жодної адреси API в `.razor`-файлах немає.
+ - **`Cors:WebOrigin`** (`src/Api/appsettings.json`) — дозволений origin для CORS-політики у `src/Api/Program.cs` (`AddCors` + `UseCors` перед маршрутами). Політика потрібна для браузерних клієнтів (зокрема Blazor WASM), де запити йдуть із браузера і підпадають під Same-Origin Policy; для режиму `InteractiveServer` виклики виконуються server-to-server через серверний `HttpClient`, тому CORS на них не впливає.
+
+ ### Список товарів у Web UI
+
+ ![Список товарів](docs/products-list.png)
 
  ## Рядок підключення (`ConnectionStrings:AppDb`)
 
@@ -248,7 +308,7 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
  ```
 
  ## Команди міграцій (`dotnet-ef`)
-    ```bash
+    
     dotnet ef migrations add <MigrationName> --project src/Infrastructure --startup-project src/Api // Створення нової міграції
 
     dotnet ef database update --project src/Infrastructure --startup-project src/Api // Застосування міграцій до бази даних
@@ -256,8 +316,6 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     dotnet ef migrations list --project src/Infrastructure --startup-project src/Api // Перегляд списку міграцій
 
     dotnet ef migrations remove --project src/Infrastructure --startup-project src/Api // Видалення останньої міграції (тільки якщо вона ще не була застосована до бази даних) 
-    
-    ```
 
  ## Як скинути базу даних (Reset / Drop DB)
 
