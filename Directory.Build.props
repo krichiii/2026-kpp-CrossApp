@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Уникає запуску .NET 10 WriteProjectDataSliceTask з C# Dev Kit на .NET 9 SDK -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>

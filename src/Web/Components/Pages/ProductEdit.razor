@@ -1,6 +1,7 @@
 @page "/products/new"
 @page "/products/{Id}"
 @rendermode InteractiveServer
+@implements IDisposable
 @using Web.Contracts
 @using Web.Services
 @inject ProductsApiClient Api
@@ -100,6 +101,8 @@ else
     private string? loadError;
     private string? serverError;
     private Dictionary<string, string[]>? serverErrors;
+    private CancellationTokenSource? cts;
+    private bool disposed;
 
     private bool IsEdit => !string.IsNullOrWhiteSpace(Id);
 
@@ -107,8 +110,17 @@ else
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
+    private CancellationToken ResetCts()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+        return cts.Token;
+    }
+
     private async Task LoadAsync()
     {
+        var token = ResetCts();
         isLoading = true;
         notFound = false;
         loadError = null;
@@ -124,7 +136,7 @@ else
 
         try
         {
-            var found = await Api.FindAsync(Id!);
+            var found = await Api.FindAsync(Id!, token);
             if (found is null)
             {
                 notFound = true;
@@ -133,13 +145,20 @@ else
 
             InitEditContext(found);
         }
+        catch (OperationCanceledException)
+        {
+            // Запит скасовано при швидкому переході сторінок або зміні Id
+        }
         catch (HttpRequestException)
         {
             loadError = "Api недоступний. Перевірте, чи запущено Api-сервіс.";
         }
         finally
         {
-            isLoading = false;
+            if (!disposed && !token.IsCancellationRequested)
+            {
+                isLoading = false;
+            }
         }
     }
 
@@ -159,6 +178,7 @@ else
 
     private async Task SaveAsync()
     {
+        var token = ResetCts();
         isSaving = true;
         serverError = null;
         serverErrors = null;
@@ -167,8 +187,8 @@ else
         try
         {
             var result = IsEdit
-                ? await Api.UpdateAsync(model)
-                : await Api.CreateAsync(model);
+                ? await Api.UpdateAsync(model, token)
+                : await Api.CreateAsync(model, token);
 
             if (result.Ok)
             {
@@ -189,9 +209,24 @@ else
                 editContext.NotifyValidationStateChanged();
             }
         }
+        catch (OperationCanceledException)
+        {
+            // Запит скасовано при переході зі сторінки
+        }
         finally
         {
-            isSaving = false;
+            if (!disposed && !token.IsCancellationRequested)
+            {
+                isSaving = false;
+            }
         }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
     }
 }

@@ -124,9 +124,6 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
 └── CrossApp/
     ├── src/
     │   ├── Api/
-    │   │   ├── Contracts/
-    |   |   |   ├── PagedResult.cs
-    │   │   │   └── SaveProductRequest.cs
     │   │   ├── Endpoints/
     │   │   │   └── ProductEndpoints.cs
     |   |   ├── Filters/
@@ -147,6 +144,12 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     │   │   ├── appsettings.Development.json
     │   │   ├── Cli.csproj
     │   │   └── Program.cs
+    |   ├── Contracts/
+    |   |   ├── Contracts.csproj
+    |   |   ├── PagedResult.cs
+    |   |   ├── ProductResponse.cs
+    |   |   ├── SaveProductRequest.cs
+    |   |   └── ValidationProblemResponse.cs
     │   ├── Core/
     |   |   ├── Abstractions/
     |   |   |   ├── ICatalogImporter.cs
@@ -206,9 +209,7 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     |       |   └── Routes.razor
     │       ├── Contracts/
     │       │   ├── ApiResult.cs
-    │       │   ├── PagedResult.cs
-    │       │   ├── ProductModel.cs
-    │       │   └── ValidationProblemResponse.cs
+    │       │   └── ProductModel.cs
     |       ├── Properties/
     |       |   └── launchSettings.json
     │       ├── Services/
@@ -231,6 +232,7 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     |       └── ReportServiceTests.cs
     ├── .gitignore
     ├── CrossApp.sln
+    ├── Directory.Build.props
     └── README.md
 ```
 

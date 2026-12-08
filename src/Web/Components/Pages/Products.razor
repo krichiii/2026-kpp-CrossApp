@@ -1,6 +1,7 @@
 @page "/products"
 @rendermode InteractiveServer
-@using Web.Contracts
+@implements IDisposable
+@using CrossApp.Contracts
 @using Web.Services
 @inject ProductsApiClient Api
 
@@ -8,9 +9,22 @@
 
 <h1>Товари</h1>
 
-<div class="d-flex gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <a class="btn btn-primary" href="/products/new">Додати товар</a>
     <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@isLoading">Оновити</button>
+
+    <form class="d-flex gap-2 ms-auto" @onsubmit="SearchAsync">
+        <input class="form-control"
+               style="min-width: 240px;"
+               placeholder="Пошук за артикулом або назвою…"
+               @bind="search"
+               disabled="@isLoading" />
+        <button type="submit" class="btn btn-outline-primary" disabled="@isLoading">Знайти</button>
+        @if (!string.IsNullOrWhiteSpace(activeSearch))
+        {
+            <button type="button" class="btn btn-outline-secondary" @onclick="ClearSearchAsync" disabled="@isLoading">Скинути</button>
+        }
+    </form>
 </div>
 
 @if (error is not null)
@@ -24,17 +38,35 @@
 }
 else if (items is not null && items.Count == 0)
 {
-    <div class="alert alert-info" role="status">Записів ще немає.</div>
+    <div class="alert alert-info" role="status">
+        @(string.IsNullOrWhiteSpace(activeSearch) ? "Записів ще немає." : "Нічого не знайдено за вашим запитом.")
+    </div>
 }
 else if (items is not null)
 {
     <table class="table table-striped align-middle">
         <thead>
             <tr>
-                <th>Артикул</th>
-                <th>Назва</th>
-                <th>К-сть</th>
-                <th>Од.</th>
+                <th>
+                    <button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-reset" @onclick='() => SortByAsync("sku")'>
+                        Артикул @SortIndicator("sku")
+                    </button>
+                </th>
+                <th>
+                    <button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-reset" @onclick='() => SortByAsync("name")'>
+                        Назва @SortIndicator("name")
+                    </button>
+                </th>
+                <th>
+                    <button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-reset" @onclick='() => SortByAsync("quantity")'>
+                        К-сть @SortIndicator("quantity")
+                    </button>
+                </th>
+                <th>
+                    <button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-reset" @onclick='() => SortByAsync("unit")'>
+                        Од. @SortIndicator("unit")
+                    </button>
+                </th>
                 <th class="text-end">Дії</th>
             </tr>
         </thead>
@@ -48,11 +80,27 @@ else if (items is not null)
                     <td>@item.Unit</td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-outline-primary me-1" href="@($"/products/{item.Id}")">Редагувати</a>
-                        <button class="btn btn-sm btn-outline-danger"
-                                @onclick="() => DeleteAsync(item.Id)"
-                                disabled="@(deletingId == item.Id)">
-                            @(deletingId == item.Id ? "Видалення…" : "Видалити")
-                        </button>
+                        @if (confirmingId == item.Id)
+                        {
+                            <button class="btn btn-sm btn-danger me-1"
+                                    @onclick="() => DeleteAsync(item.Id)"
+                                    disabled="@(deletingId == item.Id)">
+                                @(deletingId == item.Id ? "Видалення…" : "Підтвердити")
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary"
+                                    @onclick="CancelDelete"
+                                    disabled="@(deletingId == item.Id)">
+                                Скасувати
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => RequestDelete(item.Id)"
+                                    disabled="@(deletingId is not null)">
+                                Видалити
+                            </button>
+                        }
                     </td>
                 </tr>
             }
@@ -61,21 +109,43 @@ else if (items is not null)
 }
 
 @code {
-    private List<ProductModel>? items;
+    private List<ProductResponse>? items;
     private string? error;
     private bool isLoading = true;
+    private string? confirmingId;
     private string? deletingId;
+
+    private string? search;
+    private string? activeSearch;
+    private string sortBy = "sku";
+    private string sortDir = "asc";
+    private CancellationTokenSource? cts;
+    private bool disposed;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
+    private CancellationToken ResetCts()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+        return cts.Token;
+    }
+
     private async Task LoadAsync()
     {
+        var token = ResetCts();
         isLoading = true;
         error = null;
+        confirmingId = null;
 
         try
         {
-            items = await Api.ListAsync();
+            items = await Api.ListAsync(activeSearch, sortBy, sortDir, token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Запит скасовано при переході зі сторінки або новому запиті
         }
         catch (HttpRequestException)
         {
@@ -84,29 +154,91 @@ else if (items is not null)
         }
         finally
         {
-            isLoading = false;
+            if (!disposed && !token.IsCancellationRequested)
+            {
+                isLoading = false;
+            }
         }
+    }
+
+    private async Task SearchAsync()
+    {
+        activeSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        await LoadAsync();
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        search = null;
+        activeSearch = null;
+        await LoadAsync();
+    }
+
+    private async Task SortByAsync(string column)
+    {
+        if (sortBy == column)
+        {
+            sortDir = sortDir == "asc" ? "desc" : "asc";
+        }
+        else
+        {
+            sortBy = column;
+            sortDir = "asc";
+        }
+
+        await LoadAsync();
+    }
+
+    private string SortIndicator(string column) =>
+        sortBy == column ? (sortDir == "asc" ? "▲" : "▼") : "";
+
+    private void RequestDelete(string id)
+    {
+        error = null;
+        confirmingId = id;
+    }
+
+    private void CancelDelete()
+    {
+        confirmingId = null;
     }
 
     private async Task DeleteAsync(string id)
     {
+        var token = ResetCts();
         deletingId = id;
         error = null;
 
         try
         {
-            var result = await Api.DeleteAsync(id);
+            var result = await Api.DeleteAsync(id, token);
             if (!result.Ok)
             {
                 error = result.Message ?? "Не вдалося видалити запис.";
                 return;
             }
 
-            await LoadAsync();
+            items?.RemoveAll(p => p.Id == id);
+            confirmingId = null;
+        }
+        catch (OperationCanceledException)
+        {
+            // Запит скасовано при переході зі сторінки
         }
         finally
         {
-            deletingId = null;
+            if (!disposed && !token.IsCancellationRequested)
+            {
+                deletingId = null;
+            }
         }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
     }
 }

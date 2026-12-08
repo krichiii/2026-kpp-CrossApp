@@ -1,15 +1,28 @@
 using System.Net;
 using System.Net.Http.Json;
+using CrossApp.Contracts;
 using Web.Contracts;
 
 namespace Web.Services;
 
 public sealed class ProductsApiClient(HttpClient http)
 {
-    public async Task<List<ProductModel>> ListAsync(CancellationToken ct = default)
+    public async Task<List<ProductResponse>> ListAsync(
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken ct = default)
     {
-        var result = await http.GetFromJsonAsync<PagedResult<ProductModel>>("api/products?pageSize=100", ct);
-        return result?.Items ?? [];
+        var query = new List<string> { "pageSize=100" };
+        if (!string.IsNullOrWhiteSpace(search))
+            query.Add($"search={Uri.EscapeDataString(search.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortBy))
+            query.Add($"sortBy={Uri.EscapeDataString(sortBy)}");
+        if (!string.IsNullOrWhiteSpace(sortDir))
+            query.Add($"sortDir={Uri.EscapeDataString(sortDir)}");
+
+        var result = await http.GetFromJsonAsync<PagedResult<ProductResponse>>($"api/products?{string.Join("&", query)}", ct);
+        return result?.Items.ToList() ?? [];
     }
 
     public async Task<ProductModel?> FindAsync(string id, CancellationToken ct = default)
@@ -21,14 +34,24 @@ public sealed class ProductsApiClient(HttpClient http)
         }
 
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<ProductModel>(ct);
+        var dto = await response.Content.ReadFromJsonAsync<ProductResponse>(ct);
+        return dto is null
+            ? null
+            : new ProductModel
+            {
+                Id = dto.Id,
+                Sku = dto.Sku,
+                Name = dto.Name,
+                Unit = dto.Unit,
+                Quantity = dto.Quantity
+            };
     }
 
     public Task<ApiResult> CreateAsync(ProductModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "api/products", model, ct);
+        SendAsync(HttpMethod.Post, "api/products", ToRequest(model), ct);
 
     public Task<ApiResult> UpdateAsync(ProductModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"api/products/{Uri.EscapeDataString(model.Id)}", model, ct);
+        SendAsync(HttpMethod.Put, $"api/products/{Uri.EscapeDataString(model.Id)}", ToRequest(model), ct);
 
     public async Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default)
     {
@@ -53,11 +76,14 @@ public sealed class ProductsApiClient(HttpClient http)
         }
     }
 
-    private async Task<ApiResult> SendAsync(HttpMethod method, string url, ProductModel model, CancellationToken ct)
+    private static SaveProductRequest ToRequest(ProductModel model) =>
+        new(model.Sku, model.Name, model.Unit, model.Quantity);
+
+    private async Task<ApiResult> SendAsync(HttpMethod method, string url, SaveProductRequest payload, CancellationToken ct)
     {
         try
         {
-            using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(model) };
+            using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(payload) };
             using var response = await http.SendAsync(request, ct);
 
             if (response.IsSuccessStatusCode)

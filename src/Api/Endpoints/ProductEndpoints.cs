@@ -1,9 +1,8 @@
 using System.Security.Cryptography;
-using Api.Contracts;
 using Api.Filters;
+using CrossApp.Contracts;
 using Core.Abstractions;
 using Core.Domain;
-using Core.Dto;
 using Microsoft.AspNetCore.Http.HttpResults;
 namespace Api.Endpoints;
 
@@ -29,31 +28,39 @@ public static class ProductEndpoints
                 }
             });
 
-        group.MapGet("/", (ICatalogStore store, int page = 1, int pageSize = 20, string? search = null) =>
+        group.MapGet("/", (
+            ICatalogStore store,
+            int page = 1,
+            int pageSize = 20,
+            string? search = null,
+            string? sortBy = null,
+            string? sortDir = null) =>
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 100);
 
-            var filtered = string.IsNullOrWhiteSpace(search)
+            var term = search?.Trim();
+            var filtered = string.IsNullOrWhiteSpace(term)
                 ? store.List()
                 : store.Find(p =>
-                    p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                    p.Sku.Contains(search, StringComparison.OrdinalIgnoreCase));
+                    p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    p.Sku.Contains(term, StringComparison.OrdinalIgnoreCase));
 
-            var total = filtered.Count;
-            var items = filtered
+            var sorted = ApplySort(filtered, sortBy, sortDir).ToList();
+            var total = sorted.Count;
+            var items = sorted
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(p => p.ToDto())
+                .Select(ToResponse)
                 .ToList();
 
-            return TypedResults.Ok(new PagedResult<ProductDto>(items, total));
+            return TypedResults.Ok(new PagedResult<ProductResponse>(items, total));
         });
 
-        group.MapGet("/{id}", Results<Ok<ProductDto>, NotFound> 
+        group.MapGet("/{id}", Results<Ok<ProductResponse>, NotFound> 
             (string id, ICatalogStore store) =>
                 store.GetById(id) is { } found
-                    ? TypedResults.Ok(found.ToDto())
+                    ? TypedResults.Ok(ToResponse(found))
                     : TypedResults.NotFound());
 
         group.MapPost("/", (SaveProductRequest request, ICatalogStore store) =>
@@ -66,11 +73,11 @@ public static class ProductEndpoints
                 var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
                 var created = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
                 store.Add(created);
-                return TypedResults.Created($"/api/products/{created.Id}", created.ToDto());
+                return TypedResults.Created($"/api/products/{created.Id}", ToResponse(created));
             })
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
-        group.MapPut("/{id}", Results<Ok<ProductDto>, NotFound>
+        group.MapPut("/{id}", Results<Ok<ProductResponse>, NotFound>
             (string id, SaveProductRequest request, ICatalogStore store) =>
             {
                 if (store.GetById(id) is null)
@@ -85,7 +92,7 @@ public static class ProductEndpoints
                 // PUT замінює стан: get-only поля не мутуємо, створюємо валідний Product з тим самим id.
                 var replacement = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
                 store.Update(replacement);
-                return TypedResults.Ok(replacement.ToDto());
+                return TypedResults.Ok(ToResponse(replacement));
             })
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
@@ -93,6 +100,33 @@ public static class ProductEndpoints
             (string id, ICatalogStore store) =>
                 store.Remove(id)
                     ? TypedResults.NoContent()
-                    : TypedResults.NotFound()); 
-    } 
+                    : TypedResults.NotFound());
+    }
+
+    private static ProductResponse ToResponse(Product p) =>
+        new(p.Id, p.Sku, p.Name, p.Unit, p.Quantity);
+
+    private static IEnumerable<Product> ApplySort(IEnumerable<Product> source, string? sortBy, string? sortDir)
+    {
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        return sortBy?.Trim().ToLowerInvariant() switch
+        {
+            "name" => OrderByDirection(source, p => p.Name, desc, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(p => p.Sku, StringComparer.OrdinalIgnoreCase),
+            "unit" => OrderByDirection(source, p => p.Unit, desc, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(p => p.Sku, StringComparer.OrdinalIgnoreCase),
+            "quantity" => OrderByDirection(source, p => p.Quantity, desc)
+                .ThenBy(p => p.Sku, StringComparer.OrdinalIgnoreCase),
+            _ => OrderByDirection(source, p => p.Sku, desc, StringComparer.OrdinalIgnoreCase)
+        };
+    }
+
+    private static IOrderedEnumerable<Product> OrderByDirection<TKey>(
+        IEnumerable<Product> source,
+        Func<Product, TKey> keySelector,
+        bool desc,
+        IComparer<TKey>? comparer = null) =>
+        desc
+            ? source.OrderByDescending(keySelector, comparer)
+            : source.OrderBy(keySelector, comparer);
 }

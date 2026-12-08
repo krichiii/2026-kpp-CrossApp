@@ -1,7 +1,6 @@
-namespace Web.Contracts;
+namespace CrossApp.Contracts;
 
 public sealed record ValidationProblemResponse(
     string? Title,
     Dictionary<string, string[]>? Errors,
-    string? Detail = null
-);
+    string? Detail = null);

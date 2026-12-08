@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Api.Contracts;
-using Core.Dto;
+using CrossApp.Contracts;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Api.Tests;
@@ -30,7 +29,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
         var location = postResponse.Headers.Location;
         Assert.NotNull(location);
 
-        var created = await postResponse.Content.ReadFromJsonAsync<ProductDto>();
+        var created = await postResponse.Content.ReadFromJsonAsync<ProductResponse>();
         Assert.NotNull(created);
         Assert.Equal("INT-TEST-001", created.Sku);
         Assert.Equal("Інтеграційний товар", created.Name);
@@ -41,7 +40,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
         // Assert 2: 200 OK
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 
-        var fetched = await getResponse.Content.ReadFromJsonAsync<ProductDto>();
+        var fetched = await getResponse.Content.ReadFromJsonAsync<ProductResponse>();
         Assert.NotNull(fetched);
         Assert.Equal(created.Id, fetched.Id);
         Assert.Equal(created.Sku, fetched.Sku);
@@ -69,5 +68,27 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
 
         var res2 = await _client.PostAsJsonAsync("/api/products", request2);
         Assert.Equal(HttpStatusCode.Conflict, res2.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_SupportsServerSideSearchAndSorting()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-B", $"Бета {tag}", "шт", 5));
+        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-A", $"Альфа {tag}", "кг", 20));
+        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-C", $"Гамма {tag}", "л", 10));
+
+        var byQtyDesc = await _client.GetFromJsonAsync<PagedResult<ProductResponse>>(
+            $"/api/products?search={tag}&sortBy=quantity&sortDir=desc");
+
+        Assert.NotNull(byQtyDesc);
+        Assert.Equal(3, byQtyDesc.Total);
+        Assert.Equal(new[] { 20, 10, 5 }, byQtyDesc.Items.Select(x => x.Quantity).ToArray());
+
+        var byNameAsc = await _client.GetFromJsonAsync<PagedResult<ProductResponse>>(
+            $"/api/products?search={tag}&sortBy=name&sortDir=asc");
+
+        Assert.NotNull(byNameAsc);
+        Assert.Equal(new[] { $"Альфа {tag}", $"Бета {tag}", $"Гамма {tag}" }, byNameAsc.Items.Select(x => x.Name).ToArray());
     }
 }
