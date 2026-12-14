@@ -12,15 +12,15 @@ Accept: application/json
 GET {{Api_HostAddress}}/scalar/v1
 
 # Отримати товари з пагінацією (за замовчуванням: page=1, pageSize=20)
-GET {{Api_HostAddress}}/api/products
+GET {{Api_HostAddress}}/api/v1/products
 Accept: application/json
 
 ### Отримати товари з пагінацією та пошуком
-GET {{Api_HostAddress}}/api/products?page=1&pageSize=10&search=Кабель
+GET {{Api_HostAddress}}/api/v1/products?page=1&pageSize=10&search=Кабель
 Accept: application/json
 
 # Створити новий товар (Create - POST)
-POST {{Api_HostAddress}}/api/products
+POST {{Api_HostAddress}}/api/v1/products
 Content-Type: application/json
 
 {
@@ -33,11 +33,11 @@ Content-Type: application/json
 # Отримати товар за ідентифікатором (Read - GET)
 # Вказати дійсний id
 @productId = d7a437c6 
-GET {{Api_HostAddress}}/api/products/{{productId}}
+GET {{Api_HostAddress}}/api/v1/products/{{productId}}
 Accept: application/json
 
 # Оновити товар (Update - PUT)
-PUT {{Api_HostAddress}}/api/products/{{productId}}
+PUT {{Api_HostAddress}}/api/v1/products/{{productId}}
 Content-Type: application/json
 
 {
@@ -48,10 +48,10 @@ Content-Type: application/json
 }
 
 # Видалити товар (Delete - DELETE)
-DELETE {{Api_HostAddress}}/api/products/{{productId}}
+DELETE {{Api_HostAddress}}/api/v1/products/{{productId}}
 
 # Спроба створити невалідний товар (400 ValidationProblem)
-POST {{Api_HostAddress}}/api/products
+POST {{Api_HostAddress}}/api/v1/products
 Content-Type: application/json
 
 {

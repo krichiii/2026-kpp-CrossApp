@@ -56,8 +56,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-app.UseCors("web"); // обов'язково до app.MapProducts()
-app.MapProducts();
+app.UseCors("web"); // обов'язково до мапінгу маршрутів API
+// Версіонування в шляху: поточний контракт — v1. Зміни, що ламають контракт, ідуть у нову групу /api/v2.
+var v1 = app.MapGroup("/api/v1");
+v1.MapProducts();
 
 app.Run();
 

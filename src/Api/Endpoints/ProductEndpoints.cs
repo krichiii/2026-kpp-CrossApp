@@ -9,9 +9,11 @@ namespace Api.Endpoints;
 
 public static class ProductEndpoints
 {
-    public static void MapProducts(this WebApplication app)
+    /// Мапить ендпоінти товарів відносно переданої групи. Префікс версії (/api/v1)
+    /// задає викликач, тож той самий набір можна змонтувати і під /api/v2.
+    public static RouteGroupBuilder MapProducts(this IEndpointRouteBuilder routes)
     {
-        var group = app.MapGroup("/api/products")
+        var group = routes.MapGroup("/products")
             .WithTags("Products");
 
         group.MapGet("/", (
@@ -49,7 +51,7 @@ public static class ProductEndpoints
                     ? TypedResults.Ok(ToResponse(found))
                     : NotFoundProblem(id));
 
-        group.MapPost("/", (SaveProductRequest request, ICatalogStore store) =>
+        group.MapPost("/", (SaveProductRequest request, ICatalogStore store, HttpRequest http) =>
             {
                 if (store.Find(p => p.Sku.Equals(request.Sku, StringComparison.OrdinalIgnoreCase)).Count > 0)
                 {
@@ -59,7 +61,9 @@ public static class ProductEndpoints
                 var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
                 var created = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
                 store.Add(created);
-                return TypedResults.Created($"/api/products/{created.Id}", ToResponse(created));
+                // Location будуємо від фактичного шляху запиту, щоб він лишався в тій самій версії API.
+                var location = $"{http.PathBase}{http.Path.Value?.TrimEnd('/')}/{created.Id}";
+                return TypedResults.Created(location, ToResponse(created));
             })
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
@@ -87,6 +91,8 @@ public static class ProductEndpoints
                 store.Remove(id)
                     ? TypedResults.NoContent()
                     : NotFoundProblem(id));
+
+        return group;
     }
 
     private static ProblemHttpResult NotFoundProblem(string id) =>

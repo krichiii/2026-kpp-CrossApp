@@ -234,6 +234,8 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     ├── tests/
     |   ├── Api.Tests/
     |   |   ├── Api.Tests.csproj
+    |   |   ├── ApiVersioningTests.cs
+    |   |   ├── ErrorContractTests.cs
     |   |   └── ProductApiTests.cs
     |   └── Core.Tests/
     |       ├── ArchitectureTests.cs
@@ -372,3 +374,35 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
 - Доменні винятки обробляє один `DomainExceptionHandler` (`IExceptionHandler`), тож вони не стають 500.
 - Web (`ProductsApiClient`) бере повідомлення лише з полів ProblemDetails (`detail` / `title` / `errors`), а не з тексту винятку.
 - Перевірка: `tests/Api.Tests/ErrorContractTests.cs`.
+
+## Версіонування API (Lab 13)
+
+Версія контракту — частина шляху: усі маршрути товарів живуть під `/api/v1/...`.
+
+| Метод | Маршрут |
+|---|---|
+| `GET` | `/api/v1/products?page=&pageSize=&search=&sortBy=&sortDir=` |
+| `GET` | `/api/v1/products/{id}` |
+| `POST` | `/api/v1/products` |
+| `PUT` | `/api/v1/products/{id}` |
+| `DELETE` | `/api/v1/products/{id}` |
+
+- Префікс задається групою в `src/Api/Program.cs` (`app.MapGroup("/api/v1").MapProducts()`), а `ProductEndpoints` не знає про версію. `Location` у відповіді `201` будується від фактичного шляху запиту, тож лишається в тій самій версії.
+- Маршруту без версії (`/api/products`) немає — він повертає `404`. Клієнт завжди явно обирає версію.
+- Службові маршрути (`/health`, `/openapi/v1.json`, `/scalar/v1`) не версіонуються.
+- Перевірка: `tests/Api.Tests/ApiVersioningTests.cs`.
+
+### Що буде з v1 після змін контракту
+
+**Зміни, що не ламають контракт, лишаються у v1** без нової версії:
+- нове необов'язкове поле у відповіді (клієнти ігнорують невідомі поля);
+- новий необов'язковий query-параметр зі значенням за замовчуванням, що зберігає стару поведінку;
+- новий ендпоінт.
+
+**Зміни, що ламають контракт, ідуть лише у v2.** Це перейменування або видалення поля, зміна його типу, нове обов'язкове поле в запиті, зміна статус-кодів чи формату помилок, зміна семантики параметрів. Для них:
+
+1. Додається нова група `/api/v2` з власними DTO (наприклад, `ProductResponseV2` у `Contracts`). Доменна логіка й сховище спільні, відрізняється лише мапінг на контракт.
+2. **v1 продовжує працювати без змін** — його контракт заморожено: лише виправлення помилок і безпеки, жодних нових полів чи змін поведінки. Тести `Api.Tests` для v1 лишаються й гарантують, що старі клієнти не зламаються.
+3. v1 позначається застарілою: відповіді отримують заголовки `Deprecation` (RFC 9745) і `Sunset` (RFC 8594) з датою відключення, а також `Link` на опис міграції; в OpenAPI ендпоінти v1 позначаються `deprecated`.
+4. Власний клієнт (`src/Web`, `ProductsApiClient`) переходить на v2 першим.
+5. Після дати `Sunset` (не раніше ніж через 6 місяців після виходу v2) маршрути v1 видаляються, і запит до них отримує `410 Gone` у форматі ProblemDetails з посиланням на v2.

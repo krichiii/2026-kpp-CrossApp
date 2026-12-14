@@ -25,7 +25,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
         var request = new SaveProductRequest(sku, "Інтеграційний товар", "шт", 75);
 
         // Act 1: POST дає 201 Created
-        var postResponse = await _client.PostAsJsonAsync("/api/products", request);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/products", request);
 
         // Assert 1: 201 Created
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
@@ -56,7 +56,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
     {
         var invalid = new SaveProductRequest("", "", "", -1);
 
-        var response = await _client.PostAsJsonAsync("/api/products", invalid);
+        var response = await _client.PostAsJsonAsync("/api/v1/products", invalid);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -68,10 +68,10 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
         var request1 = new SaveProductRequest(sku, "Товар 1", "шт", 10);
         var request2 = new SaveProductRequest(sku, "Товар 2", "шт", 20);
 
-        var res1 = await _client.PostAsJsonAsync("/api/products", request1);
+        var res1 = await _client.PostAsJsonAsync("/api/v1/products", request1);
         Assert.Equal(HttpStatusCode.Created, res1.StatusCode);
 
-        var res2 = await _client.PostAsJsonAsync("/api/products", request2);
+        var res2 = await _client.PostAsJsonAsync("/api/v1/products", request2);
         Assert.Equal(HttpStatusCode.Conflict, res2.StatusCode);
     }
 
@@ -79,19 +79,19 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
     public async Task Get_SupportsServerSideSearchAndSorting()
     {
         var tag = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-B", $"Бета {tag}", "шт", 5));
-        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-A", $"Альфа {tag}", "кг", 20));
-        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest($"{tag}-C", $"Гамма {tag}", "л", 10));
+        await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest($"{tag}-B", $"Бета {tag}", "шт", 5));
+        await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest($"{tag}-A", $"Альфа {tag}", "кг", 20));
+        await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest($"{tag}-C", $"Гамма {tag}", "л", 10));
 
         var byQtyDesc = await _client.GetFromJsonAsync<PagedResult<ProductResponse>>(
-            $"/api/products?search={tag}&sortBy=quantity&sortDir=desc");
+            $"/api/v1/products?search={tag}&sortBy=quantity&sortDir=desc");
 
         Assert.NotNull(byQtyDesc);
         Assert.Equal(3, byQtyDesc.Total);
         Assert.Equal(ExpectedQuantitiesDesc, byQtyDesc.Items.Select(x => x.Quantity).ToArray());
 
         var byNameAsc = await _client.GetFromJsonAsync<PagedResult<ProductResponse>>(
-            $"/api/products?search={tag}&sortBy=name&sortDir=asc");
+            $"/api/v1/products?search={tag}&sortBy=name&sortDir=asc");
 
         Assert.NotNull(byNameAsc);
         Assert.Equal(new[] { $"Альфа {tag}", $"Бета {tag}", $"Гамма {tag}" }, byNameAsc.Items.Select(x => x.Name).ToArray());

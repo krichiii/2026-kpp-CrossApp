@@ -24,7 +24,7 @@ public sealed class ErrorContractTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task Success_UsesCamelCaseNames()
     {
-        var res = await _client.PostAsJsonAsync("/api/products",
+        var res = await _client.PostAsJsonAsync("/api/v1/products",
             new SaveProductRequest($"CC-{Guid.NewGuid():N}"[..12], "Camel", "шт", 1));
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
 
@@ -38,7 +38,7 @@ public sealed class ErrorContractTests : IClassFixture<WebApplicationFactory<Pro
     [InlineData("DELETE")]
     public async Task MissingItem_Returns404ProblemDetails(string method)
     {
-        using var req = new HttpRequestMessage(new HttpMethod(method), "/api/products/no-such-id");
+        using var req = new HttpRequestMessage(new HttpMethod(method), "/api/v1/products/no-such-id");
         if (method == "PUT")
             req.Content = JsonContent.Create(new SaveProductRequest("X-1", "X", "шт", 1));
 
@@ -54,7 +54,7 @@ public sealed class ErrorContractTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task Invalid_Returns400ValidationProblem_WithErrors()
     {
-        var res = await _client.PostAsJsonAsync("/api/products", new SaveProductRequest("", "", "", -1));
+        var res = await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest("", "", "", -1));
         var problem = await ReadAsync(res);
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
@@ -66,8 +66,8 @@ public sealed class ErrorContractTests : IClassFixture<WebApplicationFactory<Pro
     public async Task DomainException_Returns409ProblemDetails_NotA500()
     {
         var sku = $"DUP-{Guid.NewGuid():N}"[..12];
-        await _client.PostAsJsonAsync("/api/products", new SaveProductRequest(sku, "A", "шт", 1));
-        var res = await _client.PostAsJsonAsync("/api/products", new SaveProductRequest(sku, "B", "шт", 1));
+        await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest(sku, "A", "шт", 1));
+        var res = await _client.PostAsJsonAsync("/api/v1/products", new SaveProductRequest(sku, "B", "шт", 1));
         var problem = await ReadAsync(res);
 
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
