@@ -18,7 +18,9 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
     public async Task Post_CreatesProduct_And_GetByLocation_ReturnsOk()
     {
         // Arrange
-        var request = new SaveProductRequest("INT-TEST-001", "Інтеграційний товар", "шт", 75);
+        // Унікальний SKU: БД SQLite спільна між запусками тестів.
+        var sku = $"INT-{Guid.NewGuid():N}"[..12].ToUpperInvariant();
+        var request = new SaveProductRequest(sku, "Інтеграційний товар", "шт", 75);
 
         // Act 1: POST дає 201 Created
         var postResponse = await _client.PostAsJsonAsync("/api/products", request);
@@ -31,7 +33,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
 
         var created = await postResponse.Content.ReadFromJsonAsync<ProductResponse>();
         Assert.NotNull(created);
-        Assert.Equal("INT-TEST-001", created.Sku);
+        Assert.Equal(sku, created.Sku);
         Assert.Equal("Інтеграційний товар", created.Name);
 
         // Act 2: GET за отриманим Location
@@ -60,8 +62,9 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
     [Fact]
     public async Task Post_WithDuplicateSku_ReturnsConflict()
     {
-        var request1 = new SaveProductRequest("DUP-TEST", "Товар 1", "шт", 10);
-        var request2 = new SaveProductRequest("DUP-TEST", "Товар 2", "шт", 20);
+        var sku = $"DUP-{Guid.NewGuid():N}"[..12].ToUpperInvariant();
+        var request1 = new SaveProductRequest(sku, "Товар 1", "шт", 10);
+        var request2 = new SaveProductRequest(sku, "Товар 2", "шт", 20);
 
         var res1 = await _client.PostAsJsonAsync("/api/products", request1);
         Assert.Equal(HttpStatusCode.Created, res1.StatusCode);

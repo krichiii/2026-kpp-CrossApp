@@ -6,7 +6,7 @@ using Core.Dto;
 public sealed class JsonCatalogImporter : ICatalogImporter
 {
     public async IAsyncEnumerable<Product> LoadStreamAsync(
-        string path, 
+        string path,
         [EnumeratorCancellation] CancellationToken ct = default,
         IProgress<int>? progress = null)
     {
@@ -44,7 +44,7 @@ public sealed class JsonCatalogImporter : ICatalogImporter
     }
 
     public async Task<IReadOnlyList<Product>> LoadAsync(
-        string path, 
+        string path,
         CancellationToken ct = default,
         IProgress<int>? progress = null)
     {

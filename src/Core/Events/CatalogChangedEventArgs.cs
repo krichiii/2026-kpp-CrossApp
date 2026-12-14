@@ -5,4 +5,4 @@ public sealed class CatalogChangedEventArgs(string id, CatalogChangeKind kind, i
     public int Delta { get; } = delta; // на скільки змінилась кількість
     public int QuantityAfter { get; } = quantityAfter;
     public DateTimeOffset At { get; } = DateTimeOffset.Now;
- }
+}

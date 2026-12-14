@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-using Core.Domain;
 using Core.Abstractions;
+using Core.Domain;
 public sealed class CatalogService(ICatalogStore store, INotificationSink? sink = null)
 {
-    private readonly ICatalogStore _store = store ?? throw new 
+    private readonly ICatalogStore _store = store ?? throw new
         ArgumentNullException(nameof(store));
     private readonly INotificationSink? _sink = sink;
 
@@ -35,8 +35,8 @@ public sealed class CatalogService(ICatalogStore store, INotificationSink? sink 
     }
 
     public async IAsyncEnumerable<Product> ImportStreamAsync(
-        ICatalogImporter importer, 
-        string path, 
+        ICatalogImporter importer,
+        string path,
         [EnumeratorCancellation] CancellationToken ct = default,
         IProgress<int>? progress = null)
     {
@@ -51,8 +51,8 @@ public sealed class CatalogService(ICatalogStore store, INotificationSink? sink 
     }
 
     public async Task<int> ImportAsync(
-        ICatalogImporter importer, 
-        string path, 
+        ICatalogImporter importer,
+        string path,
         CancellationToken ct = default,
         IProgress<int>? progress = null)
     {
@@ -78,4 +78,4 @@ public sealed class CatalogService(ICatalogStore store, INotificationSink? sink 
 
         return added;
     }
- }
+}

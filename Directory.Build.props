@@ -2,5 +2,11 @@
   <PropertyGroup>
     <!-- Уникає запуску .NET 10 WriteProjectDataSliceTask з C# Dev Kit на .NET 9 SDK -->
     <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+
+    <!-- Спільні для всіх проєктів налаштування мови та аналізаторів (Lab 13) -->
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
   </PropertyGroup>
 </Project>

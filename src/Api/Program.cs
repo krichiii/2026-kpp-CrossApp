@@ -1,13 +1,13 @@
+using System.Text.Json;
 using Api.Endpoints;
 using Api.Handlers;
 using Core.Abstractions;
 using FluentValidation;
-using Scalar.AspNetCore;
 using Infrastructure;
 using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
@@ -18,7 +18,7 @@ if (!Path.IsPathRooted(csb.DataSource))
 { // відносний шлях - завжди від каталогу застосунку, не від cwd
     var full = Path.Combine(builder.Environment.ContentRootPath, csb.DataSource);
     Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-    csb.DataSource = full; 
+    csb.DataSource = full;
 }
 
 builder.Services.AddOpenApi();
@@ -41,10 +41,8 @@ builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin)
  .AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
-app.UseExceptionHandler(); 
+app.UseExceptionHandler();
 app.UseStatusCodePages();
-
-using (var scope = app.Services.CreateScope()) // після builder.Build()   
 
 if (app.Environment.IsDevelopment())
 {
@@ -52,6 +50,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
     app.MapGet("/throw", () => { throw new InvalidOperationException("Тестовий виняток для перевірки ProblemDetails."); });
     app.MapGet("/throw-domain", () => { throw new DomainException("Конфлікт бізнес-правила: товар заблоковано для змін."); });
+    using var scope = app.Services.CreateScope(); // після builder.Build()
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
 

@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Api.Filters;
-using CrossApp.Contracts;
 using Core.Abstractions;
 using Core.Domain;
+using CrossApp.Contracts;
 using Microsoft.AspNetCore.Http.HttpResults;
 namespace Api.Endpoints;
 

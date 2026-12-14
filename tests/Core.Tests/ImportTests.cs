@@ -101,7 +101,7 @@ public class ImportTests
             Task.FromResult(items);
 
         public async IAsyncEnumerable<Product> LoadStreamAsync(
-            string path, 
+            string path,
             [EnumeratorCancellation] CancellationToken ct = default,
             IProgress<int>? progress = null)
         {
@@ -122,7 +122,7 @@ public class ImportTests
         }
 
         public async IAsyncEnumerable<Product> LoadStreamAsync(
-            string path, 
+            string path,
             [EnumeratorCancellation] CancellationToken ct = default,
             IProgress<int>? progress = null)
         {
