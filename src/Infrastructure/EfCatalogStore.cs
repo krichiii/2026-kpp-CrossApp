@@ -1,5 +1,5 @@
-using Core.Abstractions; 
-using Core.Domain; 
+using Core.Abstractions;
+using Core.Domain;
 using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace Infrastructure;
@@ -22,16 +22,16 @@ public sealed class EfCatalogStore(AppDbContext db) : ICatalogStore
     public void Add(Product item) { db.Products.Add(ToRow(item)); db.SaveChanges(); }
 
     public void Update(Product item)
-    { 
+    {
         var row = db.Products.Single(x => x.Id == item.Id);
         row.Sku = item.Sku; row.Name = item.Name; row.Unit = item.Unit;
-        row.Quantity = item.Quantity; db.SaveChanges(); 
+        row.Quantity = item.Quantity; db.SaveChanges();
     }
 
     public bool Remove(string id)
-    { 
+    {
         var row = db.Products.SingleOrDefault(x => x.Id == id);
-        if (row is null) return false; db.Products.Remove(row); db.SaveChanges(); return true; 
+        if (row is null) return false; db.Products.Remove(row); db.SaveChanges(); return true;
     }
 
     public IReadOnlyList<Product> Find(Func<Product, bool> predicate)

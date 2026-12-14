@@ -1,7 +1,9 @@
 using Core.Domain;
 
+namespace Core.Abstractions;
+
 public interface ICatalogImporter
 {
-    Task<IReadOnlyList<Product>> LoadAsync(string path, CancellationToken ct = default, IProgress<int>? progress = null);
-    IAsyncEnumerable<Product> LoadStreamAsync(string path, CancellationToken ct = default, IProgress<int>? progress = null);
+    Task<IReadOnlyList<Product>> LoadAsync(string path, IProgress<int>? progress = null, CancellationToken ct = default);
+    IAsyncEnumerable<Product> LoadStreamAsync(string path, IProgress<int>? progress = null, CancellationToken ct = default);
 }

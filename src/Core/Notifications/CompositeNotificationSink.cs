@@ -1,4 +1,5 @@
 using Core.Abstractions;
+using Core.Events;
 
 namespace Core.Notifications;
 

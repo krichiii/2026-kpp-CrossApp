@@ -1,7 +1,7 @@
- using Core.Dto;
- namespace Core.Domain;
- public sealed class Product
- {
+using Core.Dto;
+namespace Core.Domain;
+public sealed class Product
+{
     private int _quantity;
     public string Id { get; }
     public string Sku { get; }
@@ -9,7 +9,8 @@
     public string Unit { get; }
     public int Quantity => _quantity;
 
-    private Product(string id, string sku, string name, string unit, int quantity) {
+    private Product(string id, string sku, string name, string unit, int quantity)
+    {
         Id = id;
         Sku = sku;
         Name = name;
@@ -17,7 +18,8 @@
         _quantity = quantity;
     }
     // Єдиний спосіб створити товар: усі перевірки тут.
-    public static Product Create(string id, string sku, string name, string unit, int quantity) {
+    public static Product Create(string id, string sku, string name, string unit, int quantity)
+    {
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Ідентифікатор обов'язковий", nameof(id));
         if (string.IsNullOrWhiteSpace(sku))
@@ -30,9 +32,10 @@
         return new Product(id.Trim(), sku.Trim().ToUpperInvariant(), name.Trim(), unit.Trim(), quantity);
     }
 
-    public void RegisterArrival(int amount) {
+    public void RegisterArrival(int amount)
+    {
         if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), amount,   "Кількість приходу має бути більшою за нуль");
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Кількість приходу має бути більшою за нуль");
         _quantity += amount;
     }
     // Мапінг у формат тижня 3 і назад — знадобиться сховищу тижня 5.
@@ -40,4 +43,4 @@
     public static Product FromDto(ProductDto dto) =>
         Create(dto.Id, dto.Sku, dto.Name, dto.Unit, dto.Quantity);
 
- }
+}

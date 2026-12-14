@@ -1,4 +1,8 @@
-﻿namespace Core.Tests;
+using Core.Events;
+using Core.Services;
+using Core.Storage;
+
+namespace Core.Tests;
 
 public class CatalogServiceTests
 {

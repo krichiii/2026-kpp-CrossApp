@@ -1,6 +1,8 @@
 using Core.Abstractions;
 using Core.Domain;
 
+namespace Core.Storage;
+
 public sealed class CachingCatalogStore(ICatalogStore inner) : ICatalogStore
 {
     private readonly ICatalogStore _inner = inner ?? throw new ArgumentNullException(nameof(inner));

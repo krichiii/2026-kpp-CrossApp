@@ -1,3 +1,5 @@
+namespace Core.Reports;
+
 public static class EnumerableExtensions
 {
     /// Власний метод-розширення LINQ: повертає перші N елементів за спаданням ключа.
