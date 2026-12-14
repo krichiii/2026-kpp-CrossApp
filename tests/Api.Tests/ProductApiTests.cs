@@ -7,6 +7,8 @@ namespace Api.Tests;
 
 public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Program>>
 {
+    private static readonly int[] ExpectedQuantitiesDesc = [20, 10, 5];
+
     private readonly HttpClient _client;
 
     public ProductApiTests(WebApplicationFactory<Program> factory)
@@ -86,7 +88,7 @@ public sealed class ProductApiTests : IClassFixture<WebApplicationFactory<Progra
 
         Assert.NotNull(byQtyDesc);
         Assert.Equal(3, byQtyDesc.Total);
-        Assert.Equal(new[] { 20, 10, 5 }, byQtyDesc.Items.Select(x => x.Quantity).ToArray());
+        Assert.Equal(ExpectedQuantitiesDesc, byQtyDesc.Items.Select(x => x.Quantity).ToArray());
 
         var byNameAsc = await _client.GetFromJsonAsync<PagedResult<ProductResponse>>(
             $"/api/products?search={tag}&sortBy=name&sortDir=asc");

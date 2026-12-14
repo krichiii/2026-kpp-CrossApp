@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Api.Filters;
+using Core;
 using Core.Abstractions;
 using Core.Domain;
 using CrossApp.Contracts;

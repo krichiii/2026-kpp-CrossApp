@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Api.Endpoints;
 using Api.Handlers;
+using Core;
 using Core.Abstractions;
 using FluentValidation;
 using Infrastructure;

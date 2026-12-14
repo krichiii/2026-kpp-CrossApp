@@ -1,6 +1,8 @@
 using Core.Abstractions;
 using Core.Domain;
 
+namespace Core.Storage;
+
 public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : ICatalogStore
 {
     private readonly Dictionary<string, Product> _items =

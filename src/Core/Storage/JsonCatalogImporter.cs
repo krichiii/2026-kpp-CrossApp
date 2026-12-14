@@ -1,14 +1,17 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;
+
+namespace Core.Storage;
 
 public sealed class JsonCatalogImporter : ICatalogImporter
 {
     public async IAsyncEnumerable<Product> LoadStreamAsync(
         string path,
-        [EnumeratorCancellation] CancellationToken ct = default,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null,
+        [EnumeratorCancellation] CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
@@ -45,11 +48,11 @@ public sealed class JsonCatalogImporter : ICatalogImporter
 
     public async Task<IReadOnlyList<Product>> LoadAsync(
         string path,
-        CancellationToken ct = default,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null,
+        CancellationToken ct = default)
     {
         var result = new List<Product>();
-        await foreach (var product in LoadStreamAsync(path, ct, progress).WithCancellation(ct))
+        await foreach (var product in LoadStreamAsync(path, progress, ct).WithCancellation(ct))
         {
             result.Add(product);
         }

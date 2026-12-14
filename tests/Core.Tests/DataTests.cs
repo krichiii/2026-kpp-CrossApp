@@ -1,5 +1,7 @@
 using Core.Domain;
 
+namespace Core.Tests;
+
 public static class DataTests
 {
     public static IEnumerable<Product> Products() =>

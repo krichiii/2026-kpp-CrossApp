@@ -1,5 +1,8 @@
 using System.Runtime.CompilerServices;
+using Core.Abstractions;
 using Core.Domain;
+using Core.Services;
+using Core.Storage;
 
 namespace Core.Tests;
 
@@ -12,7 +15,7 @@ public class ImportTests
         await cts.CancelAsync();
         var service = new CatalogService(new InMemoryCatalogStore());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ImportAsync(new JsonCatalogImporter(), "any.json", cts.Token));
+            () => service.ImportAsync(new JsonCatalogImporter(), "any.json", ct: cts.Token));
     }
 
     [Fact]
@@ -23,7 +26,7 @@ public class ImportTests
         var service = new CatalogService(new InMemoryCatalogStore());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
-            await foreach (var _ in service.ImportStreamAsync(new JsonCatalogImporter(), "any.json", cts.Token))
+            await foreach (var _ in service.ImportStreamAsync(new JsonCatalogImporter(), "any.json", ct: cts.Token))
             {
             }
         });
@@ -40,7 +43,7 @@ public class ImportTests
         var slowImporter = new DelayedCatalogImporter(delayMs: 3000);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ImportAsync(slowImporter, "any.json", linkedCts.Token));
+            () => service.ImportAsync(slowImporter, "any.json", ct: linkedCts.Token));
 
         // Доведення, що спрацював саме таймаут:
         Assert.True(timeoutCts.IsCancellationRequested, "Повинен спрацювати токен таймауту");
@@ -60,7 +63,7 @@ public class ImportTests
         await userCts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ImportAsync(slowImporter, "any.json", linkedCts.Token));
+            () => service.ImportAsync(slowImporter, "any.json", ct: linkedCts.Token));
 
         // Доведення, що спрацювало саме користувацьке скасування:
         Assert.False(timeoutCts.IsCancellationRequested, "Таймаут НЕ повинен був спрацювати");
@@ -97,13 +100,13 @@ public class ImportTests
 
     private sealed class FakeCatalogImporter(IReadOnlyList<Product> items) : ICatalogImporter
     {
-        public Task<IReadOnlyList<Product>> LoadAsync(string path, CancellationToken ct = default, IProgress<int>? progress = null) =>
+        public Task<IReadOnlyList<Product>> LoadAsync(string path, IProgress<int>? progress = null, CancellationToken ct = default) =>
             Task.FromResult(items);
 
         public async IAsyncEnumerable<Product> LoadStreamAsync(
             string path,
-            [EnumeratorCancellation] CancellationToken ct = default,
-            IProgress<int>? progress = null)
+            IProgress<int>? progress = null,
+            [EnumeratorCancellation] CancellationToken ct = default)
         {
             foreach (var item in items)
             {
@@ -115,7 +118,7 @@ public class ImportTests
 
     private sealed class DelayedCatalogImporter(int delayMs) : ICatalogImporter
     {
-        public async Task<IReadOnlyList<Product>> LoadAsync(string path, CancellationToken ct = default, IProgress<int>? progress = null)
+        public async Task<IReadOnlyList<Product>> LoadAsync(string path, IProgress<int>? progress = null, CancellationToken ct = default)
         {
             await Task.Delay(delayMs, ct);
             return [];
@@ -123,8 +126,8 @@ public class ImportTests
 
         public async IAsyncEnumerable<Product> LoadStreamAsync(
             string path,
-            [EnumeratorCancellation] CancellationToken ct = default,
-            IProgress<int>? progress = null)
+            IProgress<int>? progress = null,
+            [EnumeratorCancellation] CancellationToken ct = default)
         {
             await Task.Delay(delayMs, ct);
             yield break;

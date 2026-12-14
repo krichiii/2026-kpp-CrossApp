@@ -241,6 +241,8 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     |       ├── DataTests.cs
     |       ├── ImportTests.cs
     |       └── ReportServiceTests.cs
+    ├── .editorconfig
+    ├── .gitattributes
     ├── .gitignore
     ├── CrossApp.sln
     ├── Directory.Build.props

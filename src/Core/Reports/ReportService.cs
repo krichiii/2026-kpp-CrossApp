@@ -1,5 +1,7 @@
 using Core.Domain;
 
+namespace Core.Reports;
+
 public static class ReportService
 {
     // 1) фільтр + сортування + проєкція

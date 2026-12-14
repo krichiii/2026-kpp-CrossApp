@@ -1,3 +1,5 @@
+namespace Core.Events;
+
 public sealed class CatalogChangedEventArgs(string id, CatalogChangeKind kind, int delta, int quantityAfter) : EventArgs
 {
     public string Id { get; } = id;
