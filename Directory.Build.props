@@ -4,8 +4,10 @@
     <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
 
     <!-- Спільні для всіх проєктів налаштування мови та аналізаторів (Lab 13) -->
+    <LangVersion>13.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
   </PropertyGroup>
