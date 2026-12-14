@@ -1,5 +1,6 @@
 using Core.Dto;
 namespace Core.Domain;
+
 public sealed class Product
 {
     private int _quantity;

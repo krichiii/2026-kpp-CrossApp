@@ -63,6 +63,17 @@ public sealed class ErrorContractTests : IClassFixture<WebApplicationFactory<Pro
     }
 
     [Fact]
+    public async Task MalformedJson_Returns400ProblemDetails_NotA500()
+    {
+        using var body = new StringContent("{\"sku\":", System.Text.Encoding.UTF8, "application/json");
+        var res = await _client.PostAsync("/api/v1/products", body);
+        var problem = await ReadAsync(res);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal(400, problem.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
     public async Task DomainException_Returns409ProblemDetails_NotA500()
     {
         var sku = $"DUP-{Guid.NewGuid():N}"[..12];
