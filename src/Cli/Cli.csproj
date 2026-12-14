@@ -22,8 +22,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <UserSecretsId>832255a5-3acd-41ca-ad44-edaadcedfab7</UserSecretsId>
   </PropertyGroup>
 
