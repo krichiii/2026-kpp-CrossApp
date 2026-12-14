@@ -11,22 +11,7 @@ public static class ProductEndpoints
     public static void MapProducts(this WebApplication app)
     {
         var group = app.MapGroup("/api/products")
-            .WithTags("Products")
-            .AddEndpointFilter(async (context, next) =>
-            {
-                try
-                {
-                    return await next(context);
-                }
-                catch (DomainException ex)
-                {
-                    return TypedResults.Problem(
-                        statusCode: StatusCodes.Status409Conflict,
-                        title: "Conflict",
-                        detail: ex.Message,
-                        type: "https://tools.ietf.org/html/rfc9110#section-15.5.10");
-                }
-            });
+            .WithTags("Products");
 
         group.MapGet("/", (
             ICatalogStore store,
@@ -57,11 +42,11 @@ public static class ProductEndpoints
             return TypedResults.Ok(new PagedResult<ProductResponse>(items, total));
         });
 
-        group.MapGet("/{id}", Results<Ok<ProductResponse>, NotFound> 
+        group.MapGet("/{id}", Results<Ok<ProductResponse>, ProblemHttpResult>
             (string id, ICatalogStore store) =>
                 store.GetById(id) is { } found
                     ? TypedResults.Ok(ToResponse(found))
-                    : TypedResults.NotFound());
+                    : NotFoundProblem(id));
 
         group.MapPost("/", (SaveProductRequest request, ICatalogStore store) =>
             {
@@ -77,11 +62,11 @@ public static class ProductEndpoints
             })
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
-        group.MapPut("/{id}", Results<Ok<ProductResponse>, NotFound>
+        group.MapPut("/{id}", Results<Ok<ProductResponse>, ProblemHttpResult>
             (string id, SaveProductRequest request, ICatalogStore store) =>
             {
                 if (store.GetById(id) is null)
-                    return TypedResults.NotFound();
+                    return NotFoundProblem(id);
 
                 var duplicate = store.Find(p => p.Sku.Equals(request.Sku, StringComparison.OrdinalIgnoreCase) && !p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
                 if (duplicate.Count > 0)
@@ -96,12 +81,15 @@ public static class ProductEndpoints
             })
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
-        group.MapDelete("/{id}", Results<NoContent, NotFound>
+        group.MapDelete("/{id}", Results<NoContent, ProblemHttpResult>
             (string id, ICatalogStore store) =>
                 store.Remove(id)
                     ? TypedResults.NoContent()
-                    : TypedResults.NotFound());
+                    : NotFoundProblem(id));
     }
+
+    private static ProblemHttpResult NotFoundProblem(string id) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}");
 
     private static ProductResponse ToResponse(Product p) =>
         new(p.Id, p.Sku, p.Name, p.Unit, p.Quantity);

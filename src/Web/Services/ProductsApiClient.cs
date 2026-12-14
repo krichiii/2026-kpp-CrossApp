@@ -63,12 +63,7 @@ public sealed class ProductsApiClient(HttpClient http)
                 return new ApiResult(true);
             }
 
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return new ApiResult(false, "Запис не знайдено — можливо, його вже видалили.");
-            }
-
-            return new ApiResult(false, $"Сервер повернув {(int)response.StatusCode}.");
+            return await ToErrorAsync(response, ct);
         }
         catch (HttpRequestException)
         {
@@ -91,29 +86,29 @@ public sealed class ProductsApiClient(HttpClient http)
                 return new ApiResult(true);
             }
 
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return new ApiResult(false, "Запис не знайдено — можливо, його вже видалили.");
-            }
-
-            if (response.StatusCode == HttpStatusCode.Conflict)
-            {
-                var conflict = await ReadProblemAsync(response, ct);
-                return new ApiResult(false, conflict?.Detail ?? conflict?.Title ?? "Конфлікт бізнес-правила.");
-            }
-
-            if (response.StatusCode != HttpStatusCode.BadRequest)
-            {
-                return new ApiResult(false, $"Сервер повернув {(int)response.StatusCode}.");
-            }
-
-            var problem = await ReadProblemAsync(response, ct);
-            return new ApiResult(false, problem?.Title ?? "Дані не пройшли перевірку.", problem?.Errors);
+            return await ToErrorAsync(response, ct);
         }
         catch (HttpRequestException)
         {
             return new ApiResult(false, "Api недоступний. Перевірте, чи запущено src/Api.");
         }
+    }
+
+    // Повідомлення беремо лише з тіла ProblemDetails (RFC 9457), а не з тексту винятку чи сирого тіла.
+    private static async Task<ApiResult> ToErrorAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        var problem = await ReadProblemAsync(response, ct);
+        return response.StatusCode switch
+        {
+            HttpStatusCode.BadRequest => new ApiResult(false,
+                problem?.Detail ?? problem?.Title ?? "Дані не пройшли перевірку.", problem?.Errors),
+            HttpStatusCode.NotFound => new ApiResult(false,
+                "Запис не знайдено — можливо, його вже видалили."),
+            HttpStatusCode.Conflict => new ApiResult(false,
+                problem?.Detail ?? problem?.Title ?? "Конфлікт бізнес-правила."),
+            _ => new ApiResult(false,
+                problem?.Title ?? $"Сервер повернув {(int)response.StatusCode}.")
+        };
     }
 
     private static async Task<ValidationProblemResponse?> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)

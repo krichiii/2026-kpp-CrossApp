@@ -7,6 +7,7 @@ using Infrastructure;
 using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
@@ -21,11 +22,21 @@ if (!Path.IsPathRooted(csb.DataSource))
 }
 
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails(); // формат помилок RFC 9457
+// Єдиний формат помилок RFC 9457. Поза Development прибираємо будь-які деталі винятку (stack trace).
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
+{
+    if (!ctx.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+    {
+        ctx.ProblemDetails.Extensions.Remove("exception");
+    }
+});
+
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
 builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase); // явно, не покладаємось на дефолт
 builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin)
  .AllowAnyHeader().AllowAnyMethod()));
 

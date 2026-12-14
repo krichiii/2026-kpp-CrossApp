@@ -16,6 +16,17 @@
 - InMemoryCatalogStore.cs
 - EfCatalogStore.cs (EF Core / SQLite)
 
+## Архітектура
+
+- Core           -> нічого з наших проєктів не використовує
+- Api            -> Core, Infrastructure, Contracts
+- Cli            -> Core
+- Contracts      -> нічого з наших проєктів не використовує
+- Infrastructure -> Core
+- Web            -> Api, Contracts
+- Core.Tests     -> Core
+- Api.Tests      -> Api, Contracts
+
 ## Конфігурація та параметри (Lab 09)
 
 Конфігурація будується як послідовність джерел (ConfigurationBuilder):
@@ -294,10 +305,6 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
  - **`Api:BaseUrl`** (`src/Web/appsettings.json`) — базова адреса REST API для типізованого клієнта `ProductsApiClient`, зареєстрованого через `AddHttpClient<ProductsApiClient>()` у `src/Web/Program.cs`. Жодної адреси API в `.razor`-файлах немає.
  - **`Cors:WebOrigin`** (`src/Api/appsettings.json`) — дозволений origin для CORS-політики у `src/Api/Program.cs` (`AddCors` + `UseCors` перед маршрутами). Політика потрібна для браузерних клієнтів (зокрема Blazor WASM), де запити йдуть із браузера і підпадають під Same-Origin Policy; для режиму `InteractiveServer` виклики виконуються server-to-server через серверний `HttpClient`, тому CORS на них не впливає.
 
- ### Список товарів у Web UI
-
- ![Список товарів](docs/products-list.png)
-
  ## Рядок підключення (`ConnectionStrings:AppDb`)
 
  Конфігурація підключення зберігається за ключем `ConnectionStrings:AppDb` у файлі [appsettings.json]:
@@ -347,3 +354,18 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
  - перевищення кількості товару в замовленні (InvalidOperationException) (дод завдання №2)
  - недопустима кількість товару в замовленні (ArgumentOutOfRangeException) (дод завдання №2)
  - спроба додати товар до підтвержденого замовлення (InvalidOperationException) (дод завдання №3)
+## Контракт API: JSON та помилки (Lab 13)
+
+- **Імена JSON** — camelCase, задано явно: `ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase)`.
+- **Усі помилки** — `application/problem+json` (RFC 9457) через `AddProblemDetails()` + `UseExceptionHandler()` + `UseStatusCodePages()`:
+
+| Ситуація | Статус | Тіло |
+|---|---|---|
+| Невалідний запит (FluentValidation / інваріант `Product.Create`) | 400 | `ValidationProblem` з `errors: { поле: [повідомлення] }` |
+| Немає сутності | 404 | `title: "Item not found"`, `detail: "Id {id}"` |
+| `DomainException` (напр. дубль SKU) | 409 | `title: "Conflict"`, `detail`: текст правила |
+| Непередбачений виняток | 500 | загальний `title`, **без stack trace** поза Development |
+
+- Доменні винятки обробляє один `DomainExceptionHandler` (`IExceptionHandler`), тож вони не стають 500.
+- Web (`ProductsApiClient`) бере повідомлення лише з полів ProblemDetails (`detail` / `title` / `errors`), а не з тексту винятку.
+- Перевірка: `tests/Api.Tests/ErrorContractTests.cs`.
