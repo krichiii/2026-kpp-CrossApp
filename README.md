@@ -236,6 +236,7 @@ dotnet run --project src/Cli -- --Storage:DataPath=custom_data --Storage:FileNam
     |   |   ├── Api.Tests.csproj
     |   |   └── ProductApiTests.cs
     |   └── Core.Tests/
+    |       ├── ArchitectureTests.cs
     |       ├── CatalogServiceTests.cs
     |       ├── Core.Tests.csproj
     |       ├── DataTests.cs
